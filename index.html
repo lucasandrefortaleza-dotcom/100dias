@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Processos — Gabinete</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2336;
+    --border: #2a3050;
+    --text: #e8eaf0;
+    --muted: #7a82a0;
+    --accent: #f0c05a;
+    --red: #e05c5c;
+    --orange: #e0875c;
+    --yellow: #e0c45c;
+    --blue: #5c9ce0;
+    --purple: #9c5ce0;
+    --green: #5ce08a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; padding: 0 0 80px; }
+
+  /* HEADER */
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 18px 36px; display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; z-index: 200;
+  }
+  header h1 { font-family: 'DM Serif Display', serif; font-size: 1.45rem; color: var(--accent); flex: 1; }
+  #headerInfo { font-size: 0.73rem; color: var(--muted); font-family: 'DM Mono', monospace; display: none; }
+  .novo-btn {
+    background: transparent; color: var(--accent); border: 1px solid #f0c05a44;
+    border-radius: 8px; padding: 6px 16px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem; display: none; transition: background 0.2s; white-space: nowrap;
+  }
+  .novo-btn:hover { background: #f0c05a11; }
+
+  /* UPLOAD */
+  .upload-zone {
+    margin: 44px auto; max-width: 600px;
+    border: 2px dashed var(--border); border-radius: 16px; padding: 52px 40px;
+    text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface); position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #1a1e2e; }
+  .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { font-size: 3rem; margin-bottom: 14px; }
+  .upload-zone h2 { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--accent); margin-bottom: 8px; }
+  .upload-zone p { color: var(--muted); font-size: 0.83rem; line-height: 1.8; }
+  .demo-btn {
+    margin-top: 16px; background: transparent; color: var(--accent);
+    border: 1px solid #f0c05a44; border-radius: 8px; padding: 7px 20px;
+    cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; transition: background 0.2s;
+  }
+  .demo-btn:hover { background: #f0c05a11; }
+
+  /* FILTERS */
+  .filters-bar {
+    display: flex; gap: 8px; padding: 20px 36px 0; flex-wrap: wrap; align-items: center;
+  }
+  .filters-bar span { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-right: 4px; white-space: nowrap; }
+  .filter-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 5px 14px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem; color: var(--muted); transition: all 0.18s; white-space: nowrap;
+  }
+  .filter-btn:hover { border-color: var(--muted); color: var(--text); }
+  .filter-btn.active { color: var(--bg); font-weight: 600; }
+
+  /* STATS */
+  .stats-bar { display: flex; gap: 10px; padding: 16px 36px 0; flex-wrap: wrap; }
+  .stat-card {
+    flex: 1; min-width: 110px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 15px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .stat-card .num { font-size: 1.8rem; font-family: 'DM Mono', monospace; font-weight: 500; line-height: 1; }
+  .stat-card .lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; line-height: 1.3; }
+
+  /* BANNERS */
+  .banners { display: flex; flex-direction: column; gap: 10px; margin: 16px 36px 0; }
+  .banner { border-radius: 12px; padding: 14px 18px; display: flex; align-items: flex-start; gap: 13px; }
+  .banner.red    { background: #1f1318; border: 1px solid #7a2020; }
+  .banner.orange { background: #1f1810; border: 1px solid #7a4010; }
+  .banner .icon  { font-size: 1.25rem; flex-shrink: 0; margin-top: 1px; }
+  .banner h4     { font-size: 0.84rem; margin-bottom: 6px; }
+  .banner.red h4    { color: var(--red); }
+  .banner.orange h4 { color: var(--orange); }
+  .banner ul { list-style: none; display: flex; flex-direction: column; gap: 3px; }
+  .banner li { font-family: 'DM Mono', monospace; font-size: 0.75rem; }
+  .banner.red li    { color: #c08080; }
+  .banner.orange li { color: #c0a070; }
+  .banner li span   { font-weight: 600; }
+  .banner.red li span    { color: var(--red); }
+  .banner.orange li span { color: var(--orange); }
+
+  /* WHATSAPP COPY */
+  .wa-section {
+    margin: 18px 36px 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden;
+  }
+  .wa-header {
+    padding: 13px 18px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+    transition: background 0.15s;
+  }
+  .wa-header:hover { background: var(--surface2); }
+  .wa-header h3 { font-family: 'DM Serif Display', serif; font-size: 1rem; flex: 1; }
+  .wa-header .wa-icon { font-size: 1.2rem; }
+  .wa-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .wa-body.hidden { display: none; }
+  .wa-preview {
+    background: #0d1520; border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    color: #9ab; line-height: 1.7; white-space: pre-wrap; max-height: 200px; overflow-y: auto;
+  }
+  .copy-btn {
+    align-self: flex-start; background: #1a3a1a; border: 1px solid #2a6a2a;
+    border-radius: 8px; padding: 8px 18px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem; color: var(--green); transition: all 0.2s; display: flex; align-items: center; gap: 7px;
+  }
+  .copy-btn:hover { background: #1e441e; }
+  .copy-btn.copied { background: #1e3a1e; border-color: var(--green); }
+
+  /* DIVIDER */
+  .divider {
+    display: flex; align-items: center; gap: 12px; padding: 24px 36px 0;
+  }
+  .divider span { font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); white-space: nowrap; font-family: 'DM Mono', monospace; }
+  .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .sections { padding: 12px 36px 0; display: flex; flex-direction: column; gap: 16px; }
+
+  /* SECTION */
+  .section { background: var(--surface); border-radius: 13px; border: 1px solid var(--border); overflow: hidden; transition: opacity 0.2s; }
+  .section.filtered-out { display: none; }
+  .section-header {
+    padding: 13px 18px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; transition: background 0.15s;
+  }
+  .section-header:hover { background: #1e2336; }
+  .section-header .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .section-header h3 { font-family: 'DM Serif Display', serif; font-size: 1.03rem; flex: 1; }
+  .section-header .count {
+    font-family: 'DM Mono', monospace; font-size: 0.74rem;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 2px 10px; color: var(--muted);
+  }
+  .toggle-icon { color: var(--muted); font-size: 0.8rem; transition: transform 0.2s; }
+  .toggle-icon.closed { transform: rotate(-90deg); }
+  .section-body.hidden { display: none; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  thead tr { background: var(--surface2); }
+  th {
+    padding: 9px 12px; text-align: left; font-weight: 500; color: var(--muted);
+    font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em;
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid #1e2336; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1a1e2d; }
+  .critico-row td  { background: #1f1318 !important; }
+  .critico-row:hover td { background: #251620 !important; }
+  .aviso-row td    { background: #1f1910 !important; }
+  .aviso-row:hover td { background: #252010 !important; }
+
+  .proc-num { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--accent); white-space: nowrap; }
+  .tm { color: var(--muted); font-size: 0.77rem; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 0.69rem; font-weight: 500; white-space: nowrap; border: 1px solid; }
+  .pill  { font-family: 'DM Mono', monospace; font-size: 0.75rem; padding: 2px 9px; border-radius: 20px; border: 1px solid; display: inline-block; white-space: nowrap; }
+
+  .urg-bar { display: flex; align-items: center; gap: 7px; }
+  .urg-bar .track { height: 5px; border-radius: 3px; background: var(--border); width: 56px; overflow: hidden; flex-shrink: 0; }
+  .urg-bar .fill  { height: 100%; border-radius: 3px; }
+  .urg-bar .pct   { font-family: 'DM Mono', monospace; font-size: 0.71rem; }
+
+  .empty-state { padding: 34px; text-align: center; color: var(--muted); font-size: 0.83rem; }
+
+  footer {
+    margin-top: 50px; text-align: center; color: var(--muted);
+    font-size: 0.74rem; font-family: 'DM Mono', monospace; padding: 0 36px 16px;
+  }
+  footer span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚖ Painel de Processos</h1>
+  <span id="headerInfo"></span>
+  <button class="novo-btn" id="novoBtn" onclick="resetApp()">↩ Novo arquivo</button>
+</header>
+
+<!-- UPLOAD -->
+<div id="uploadScreen">
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+    <div class="upload-icon">📂</div>
+    <h2>Carregar planilha de processos</h2>
+    <p>Arraste o arquivo Excel aqui ou clique para selecionar<br>(.xlsx, .xls ou .csv)</p>
+    <button class="demo-btn" onclick="event.stopPropagation(); loadDemo()">▶ Ver com dados de exemplo</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" style="display:none">
+
+  <!-- Filtros rápidos -->
+  <div class="filters-bar" id="filtersBar">
+    <span>Filtrar:</span>
+    <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)" style="background:#f0c05a22;border-color:#f0c05a55;color:var(--accent)">Todos</button>
+    <button class="filter-btn" data-filter="minutar" onclick="setFilter('minutar',this)">✏️ Minutar</button>
+    <button class="filter-btn" data-filter="assinar" onclick="setFilter('assinar',this)">⚠️ Assinar</button>
+    <button class="filter-btn" data-filter="estudo" onclick="setFilter('estudo',this)">📖 Estudo</button>
+    <button class="filter-btn" data-filter="critico" onclick="setFilter('critico',this)">🚨 Críticos</button>
+    <button class="filter-btn" data-filter="atencao" onclick="setFilter('atencao',this)">⚠️ Atenção 90d</button>
+    <button class="filter-btn" data-filter="outros" onclick="setFilter('outros',this)">⏳ Outros</button>
+  </div>
+
+  <div class="stats-bar" id="statsBar"></div>
+  <div class="banners" id="banners"></div>
+
+  <!-- Copiar para WhatsApp -->
+  <div class="wa-section">
+    <div class="wa-header" onclick="toggleWa()">
+      <span class="wa-icon">💬</span>
+      <h3>Copiar resumo para WhatsApp</h3>
+      <span class="toggle-icon" id="wa-toggle">▾</span>
+    </div>
+    <div class="wa-body hidden" id="waBody">
+      <div class="wa-preview" id="waPreview"></div>
+      <button class="copy-btn" id="copyBtn" onclick="copyWa()">
+        <span>📋</span> <span id="copyLabel">Copiar mensagem</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Seções por fila -->
+  <div class="divider"><span>Por fila de trabalho</span></div>
+  <div class="sections" id="secFila"></div>
+
+  <!-- Seção monitoramento 100 dias -->
+  <div class="divider"><span>Monitoramento de 100 dias — última movimentação</span></div>
+  <div class="sections" id="secMov"></div>
+
+  <footer>🤖 created by <span>Lucas</span> · Painel de Processos · Gabinete</footer>
+</div>
+
+<script>
+const TODAY = (() => { const d = new Date(); d.setHours(0,0,0,0); return d; })();
+
+// ── Utils ────────────────────────────────────────────────────────────────────
+function parseDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) {
+    if (isNaN(v)) return null;
+    const d = new Date(v); d.setHours(0,0,0,0); return d;
+  }
+  if (typeof v === 'number') {
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    d.setHours(0,0,0,0); return d;
+  }
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+
+function diffDays(from, to) {
+  if (!from || !to) return null;
+  return Math.round((to - from) / 86400000);
+}
+
+function fmtDate(d) { return d ? d.toLocaleDateString('pt-BR') : '—'; }
+
+function normKey(k) {
+  return String(k).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+}
+
+function getField(row, ...keys) {
+  for (const k of keys) {
+    for (const [rk, rv] of Object.entries(row)) {
+      if (normKey(rk) === normKey(k)) return rv;
+    }
+  }
+  // partial match fallback
+  for (const k of keys) {
+    for (const [rk, rv] of Object.entries(row)) {
+      if (normKey(rk).includes(normKey(k))) return rv;
+    }
+  }
+  return null;
+}
+
+// ── Classify ─────────────────────────────────────────────────────────────────
+function classifyFila(fila) {
+  if (!fila) return 'outro';
+  const f = fila.toLowerCase();
+  if (f.includes('minutar sentença') || f.includes('minutar sentenca')) return 'minutar_sentenca';
+  if (f.includes('minutar')) return 'minutar_despacho';
+  if (f.includes('assinar sentença') || f.includes('assinar sentenca') ||
+      f.includes('assinar ato') || f.includes('assinar decisão') || f.includes('assinar decisao')) return 'assinar_sentenca';
+  if (f.includes('assinar despacho')) return 'assinar_despacho';
+  if (f.includes('produzir estudo') || f.includes('estudo')) return 'estudo';
+  if (f.includes('aguardar') || f.includes('prazo') || f.includes('certificar') ||
+      f.includes('audiência') || f.includes('audiencia')) return 'aguardando';
+  return 'outro';
+}
+
+// ── Badges & pills ───────────────────────────────────────────────────────────
+const FILA_META = {
+  minutar_sentenca: { cor:'#e0875c', bg:'#1f1815', bord:'#7a4020' },
+  minutar_despacho: { cor:'#e09c5c', bg:'#1f1a12', bord:'#7a5010' },
+  assinar_sentenca: { cor:'#e05c5c', bg:'#1f1318', bord:'#7a2020' },
+  assinar_despacho: { cor:'#e0c45c', bg:'#1f1c14', bord:'#7a6020' },
+  estudo:           { cor:'#9c5ce0', bg:'#1a1428', bord:'#5a2080' },
+  aguardando:       { cor:'#5c9ce0', bg:'#141c2a', bord:'#205070' },
+  outro:            { cor:'#7a82a0', bg:'#181c27', bord:'#2a3050' },
+};
+
+function filaBadge(fila) {
+  const tipo = classifyFila(fila);
+  const m = FILA_META[tipo] || FILA_META.outro;
+  const label = (fila||'—').replace('[Gab] - ','').replace('[Sec] - ','');
+  return `<span class="badge" style="color:${m.cor};background:${m.bg};border-color:${m.bord}">${label}</span>`;
+}
+
+// Dias sem movimentação pill
+function movPill(dias) {
+  if (dias === null) return '<span style="color:var(--muted)">—</span>';
+  let color, bg, border;
+  if (dias >= 100)     { color='#e05c5c'; bg='#1f1318'; border='#7a2020'; }
+  else if (dias >= 90) { color='#e0875c'; bg='#1f1815'; border='#7a4020'; }
+  else if (dias >= 60) { color='#e0c45c'; bg='#1f1c14'; border='#7a6020'; }
+  else                 { color='#5c9ce0'; bg='#141c2a'; border='#205070'; }
+  return `<span class="pill" style="color:${color};background:${bg};border-color:${border}">${dias}d sem mov.</span>`;
+}
+
+// Para 100 dias (a partir da ÚLTIMA MOVIMENTAÇÃO)
+function para100Pill(diasPara) {
+  if (diasPara === null) return '<span style="color:var(--muted)">—</span>';
+  let color, bg, border, label;
+  if (diasPara <= 0)       { color='#e05c5c'; bg='#1f1318'; border='#7a2020'; label=`⚠ VENCIDO ${Math.abs(diasPara)}d`; }
+  else if (diasPara <= 10) { color='#e05c5c'; bg='#1f1318'; border='#7a2020'; label=`${diasPara}d p/ 100`; }
+  else if (diasPara <= 20) { color='#e0875c'; bg='#1f1815'; border='#7a4020'; label=`${diasPara}d p/ 100`; }
+  else if (diasPara <= 40) { color='#e0c45c'; bg='#1f1c14'; border='#7a6020'; label=`${diasPara}d p/ 100`; }
+  else                     { color='#5c9ce0'; bg='#141c2a'; border='#205070'; label=`${diasPara}d p/ 100`; }
+  return `<span class="pill" style="color:${color};background:${bg};border-color:${border}">${label}</span>`;
+}
+
+function urgBar(pct) {
+  const c = pct>=1?'#e05c5c':pct>=0.8?'#e0875c':pct>=0.6?'#e0c45c':'#5c9ce0';
+  const w = Math.min(100, Math.round(pct*100));
+  return `<div class="urg-bar"><div class="track"><div class="fill" style="width:${w}%;background:${c}"></div></div><span class="pct" style="color:${c}">${Math.round(pct*100)}%</span></div>`;
+}
+
+// ── Excel parsing ─────────────────────────────────────────────────────────────
+function findHeaderRow(ws) {
+  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:G10');
+  for (let r = range.s.r; r <= Math.min(range.e.r, 10); r++) {
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = ws[XLSX.utils.encode_cell({r,c})];
+      if (!cell || !cell.v) continue;
+      const val = normKey(String(cell.v));
+      if (val.includes('numero') && val.includes('processo')) return r;
+    }
+  }
+  return 0;
+}
+
+function sheetToRows(ws) {
+  const hr = findHeaderRow(ws);
+  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:G100');
+  const headers = {};
+  for (let c = range.s.c; c <= range.e.c; c++) {
+    const cell = ws[XLSX.utils.encode_cell({r:hr,c})];
+    if (cell && cell.v !== null && cell.v !== undefined) headers[c] = String(cell.v).trim();
+  }
+  const rows = [];
+  for (let r = hr+1; r <= range.e.r; r++) {
+    const obj = {}; let hasData = false;
+    for (const [col, name] of Object.entries(headers)) {
+      const cell = ws[XLSX.utils.encode_cell({r, c:parseInt(col)})];
+      if (cell !== undefined && cell.v !== null && cell.v !== undefined) {
+        obj[name] = cell.v; hasData = true;
+      } else { obj[name] = null; }
+    }
+    if (hasData) rows.push(obj);
+  }
+  return rows;
+}
+
+// ── Process rows ──────────────────────────────────────────────────────────────
+function processRows(raw) {
+  return raw.map(r => {
+    const numero    = getField(r, 'Número do Processo', 'Numero do Processo') || '—';
+    const distrib   = parseDate(getField(r, 'Data de Distribuição', 'Data de Distribuicao'));
+    const classe    = getField(r, 'Classe') || '—';
+    const assunto   = getField(r, 'Assunto Principal') || '—';
+    const fila      = getField(r, 'Fila de Trabalho') || '';
+
+    // ── ÚNICA data relevante para os cálculos de tempo ──
+    const ultimaMov = parseDate(
+      getField(r, 'Ultima Movimentação', 'Ultima Movimentacao',
+                  'Última Movimentação', 'Última Movimentacao')
+    );
+
+    const mov       = getField(r, 'Movimentação', 'Movimentacao') || '—';
+    const tipo      = classifyFila(fila);
+
+    // Dias sem movimentação = hoje − última movimentação
+    const diasSemMov  = diffDays(ultimaMov, TODAY);
+    // Dias para 100 = 100 − diasSemMov
+    const diasPara100 = diasSemMov !== null ? 100 - diasSemMov : null;
+
+    return { numero, distrib, classe, assunto, fila, ultimaMov, mov,
+             tipo, diasSemMov, diasPara100 };
+  }).filter(r => r.numero && r.numero !== '—');
+}
+
+// ── Columns ───────────────────────────────────────────────────────────────────
+const C = {
+  proc:     { label:'Processo',       fn: r => `<span class="proc-num">${r.numero}</span>` },
+  distrib:  { label:'Distribuído',    fn: r => `<span class="tm">${fmtDate(r.distrib)}</span>` },
+  classe:   { label:'Classe',         fn: r => `<span class="tm">${r.classe}</span>` },
+  assunto:  { label:'Assunto',        fn: r => `<span class="tm">${r.assunto}</span>` },
+  fila:     { label:'Fila',           fn: r => filaBadge(r.fila) },
+  ultMov:   { label:'Últ. Mov.',      fn: r => `<span class="tm">${fmtDate(r.ultimaMov)}</span>` },
+  semMov:   { label:'Dias s/ mov.',   fn: r => movPill(r.diasSemMov) },
+  para100:  { label:'Falta p/ 100d',  fn: r => para100Pill(r.diasPara100) },
+  urg:      { label:'Urgência 100d',  fn: r => r.diasSemMov !== null ? urgBar(Math.min(1, r.diasSemMov/100)) : '—' },
+};
+
+function renderTable(rows, cols) {
+  if (!rows.length) return `<div class="empty-state">Nenhum processo nesta categoria.</div>`;
+  const ths = cols.map(c=>`<th>${c.label}</th>`).join('');
+  const trs = rows.map(r => {
+    let cls = '';
+    if (r.diasSemMov >= 100) cls = 'critico-row';
+    else if (r.diasSemMov >= 90) cls = 'aviso-row';
+    return `<tr class="${cls}">${cols.map(c=>`<td>${c.fn(r)}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<div class="table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+}
+
+let secState = {};
+function buildSection(id, color, icon, title, rows, cols, filterTag) {
+  const count = rows.length;
+  const open = secState[id] !== false;
+  return `<div class="section" data-filter-tag="${filterTag||''}">
+    <div class="section-header" onclick="toggleSec('${id}')">
+      <div class="dot" style="background:${color}"></div>
+      <h3>${icon} ${title}</h3>
+      <span class="count">${count} processo${count!==1?'s':''}</span>
+      <span class="toggle-icon ${open?'':'closed'}" id="ti-${id}">▾</span>
+    </div>
+    <div class="section-body ${open?'':'hidden'}" id="sb-${id}">
+      ${renderTable(rows, cols)}
+    </div>
+  </div>`;
+}
+
+function toggleSec(id) {
+  const b = document.getElementById('sb-'+id), i = document.getElementById('ti-'+id);
+  const hidden = b.classList.toggle('hidden');
+  i.classList.toggle('closed', hidden);
+  secState[id] = !hidden;
+}
+
+// ── Filtros rápidos ───────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.remove('active');
+    b.style.background = ''; b.style.borderColor = ''; b.style.color = '';
+  });
+  btn.classList.add('active');
+  btn.style.background = '#f0c05a22';
+  btn.style.borderColor = '#f0c05a55';
+  btn.style.color = 'var(--accent)';
+
+  document.querySelectorAll('.section').forEach(s => {
+    const tag = s.getAttribute('data-filter-tag') || '';
+    if (f === 'all') { s.classList.remove('filtered-out'); return; }
+    s.classList.toggle('filtered-out', !tag.split(',').includes(f));
+  });
+}
+
+// ── WhatsApp copy ─────────────────────────────────────────────────────────────
+let waText = '';
+function toggleWa() {
+  const body = document.getElementById('waBody');
+  const icon = document.getElementById('wa-toggle');
+  const hidden = body.classList.toggle('hidden');
+  icon.classList.toggle('closed', hidden);
+}
+
+function buildWaText(rows) {
+  const minutar   = rows.filter(r => r.tipo === 'minutar_sentenca' || r.tipo === 'minutar_despacho');
+  const assinar   = rows.filter(r => r.tipo === 'assinar_sentenca' || r.tipo === 'assinar_despacho');
+  const outros    = rows.filter(r => r.tipo === 'aguardando' || r.tipo === 'outro');
+
+  const fmt = r => `• ${r.numero} — ${r.assunto}${r.diasSemMov!==null?' ('+r.diasSemMov+'d sem mov.)':''}`;
+
+  let msg = `📋 *PAINEL DE PROCESSOS — ${TODAY.toLocaleDateString('pt-BR')}*\n`;
+  msg += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+  msg += `✏️ *Faltam os seguintes processos para minutar:*\n`;
+  if (minutar.length) minutar.forEach(r => msg += fmt(r)+'\n');
+  else msg += '_(nenhum)_\n';
+  msg += '\n';
+
+  msg += `📝 *Faltam os seguintes processos para assinatura:*\n`;
+  if (assinar.length) assinar.forEach(r => msg += fmt(r)+'\n');
+  else msg += '_(nenhum)_\n';
+  msg += '\n';
+
+  msg += `⏳ *Os seguintes processos estão aguardando movimentação (independe do gabinete):*\n`;
+  if (outros.length) outros.forEach(r => msg += fmt(r)+'\n');
+  else msg += '_(nenhum)_\n';
+
+  return msg;
+}
+
+function copyWa() {
+  if (!waText) return;
+  navigator.clipboard.writeText(waText).then(() => {
+    const btn = document.getElementById('copyBtn');
+    const lbl = document.getElementById('copyLabel');
+    btn.classList.add('copied');
+    lbl.textContent = '✅ Copiado!';
+    setTimeout(() => { btn.classList.remove('copied'); lbl.textContent = 'Copiar mensagem'; }, 2200);
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = waText; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    document.getElementById('copyLabel').textContent = '✅ Copiado!';
+    setTimeout(() => document.getElementById('copyLabel').textContent = 'Copiar mensagem', 2200);
+  });
+}
+
+// ── Render principal ──────────────────────────────────────────────────────────
+function render(raw) {
+  const rows = processRows(raw);
+  if (!rows.length) { alert('Nenhum processo encontrado. Verifique o formato do arquivo.'); return; }
+
+  const minutarSent = rows.filter(r => r.tipo === 'minutar_sentenca');
+  const minutarDesp = rows.filter(r => r.tipo === 'minutar_despacho');
+  const assinarSent = rows.filter(r => r.tipo === 'assinar_sentenca');
+  const assinarDesp = rows.filter(r => r.tipo === 'assinar_despacho');
+  const estudo      = rows.filter(r => r.tipo === 'estudo');
+  const aguardando  = rows.filter(r => r.tipo === 'aguardando' || r.tipo === 'outro');
+
+  // 100 dias calculados a partir da ÚLTIMA MOVIMENTAÇÃO
+  const criticos = rows.filter(r => r.diasSemMov !== null && r.diasSemMov >= 100)
+                       .sort((a,b) => b.diasSemMov - a.diasSemMov);
+  const atencao  = rows.filter(r => r.diasSemMov !== null && r.diasSemMov >= 90 && r.diasSemMov < 100)
+                       .sort((a,b) => b.diasSemMov - a.diasSemMov);
+  const movTodos = [...rows]
+    .filter(r => r.diasSemMov !== null)
+    .sort((a,b) => b.diasSemMov - a.diasSemMov);
+
+  // Stats
+  document.getElementById('statsBar').innerHTML = [
+    { num:rows.length,                              lbl:'Total',                 color:'#7a82a0' },
+    { num:minutarSent.length+minutarDesp.length,    lbl:'Para Minutar',          color:'#e0875c' },
+    { num:assinarSent.length+assinarDesp.length,    lbl:'Aguardando Assinatura', color:'#e05c5c' },
+    { num:estudo.length,                            lbl:'Em Estudo',             color:'#9c5ce0' },
+    { num:criticos.length,                          lbl:'Críticos ≥100d s/ mov', color:'#e05c5c' },
+    { num:atencao.length,                           lbl:'Atenção 90–99d s/ mov', color:'#e0875c' },
+  ].map(s=>`<div class="stat-card"><div class="num" style="color:${s.color}">${s.num}</div><div class="lbl">${s.lbl}</div></div>`).join('');
+
+  // Banners
+  let bannersHtml = '';
+  if (criticos.length) {
+    bannersHtml += `<div class="banner red"><div class="icon">🚨</div><div>
+      <h4>Processos CRÍTICOS — 100 dias ou mais sem movimentação</h4>
+      <ul>${criticos.map(r=>`<li>▸ <span>${r.numero}</span> — ${r.assunto} — <span>${r.diasSemMov}d sem mov. (últ: ${fmtDate(r.ultimaMov)})</span></li>`).join('')}</ul>
+    </div></div>`;
+  }
+  if (atencao.length) {
+    bannersHtml += `<div class="banner orange"><div class="icon">⚠️</div><div>
+      <h4>Processos em ATENÇÃO — entre 90 e 99 dias sem movimentação</h4>
+      <ul>${atencao.map(r=>`<li>▸ <span>${r.numero}</span> — ${r.assunto} — <span>${r.diasSemMov}d sem mov. (últ: ${fmtDate(r.ultimaMov)})</span></li>`).join('')}</ul>
+    </div></div>`;
+  }
+  document.getElementById('banners').innerHTML = bannersHtml;
+
+  // WhatsApp text
+  waText = buildWaText(rows);
+  document.getElementById('waPreview').textContent = waText;
+
+  // Seções fila
+  const BASE = [C.proc, C.distrib, C.assunto, C.fila, C.ultMov, C.semMov, C.para100];
+
+  document.getElementById('secFila').innerHTML = [
+    buildSection('ms', '#e0875c', '✏️', 'Para Minutar Sentença — Assessor',
+      minutarSent, BASE, 'minutar'),
+    buildSection('md', '#e09c5c', '📝', 'Para Minutar Despacho — Assessor',
+      minutarDesp, BASE, 'minutar'),
+    buildSection('as', '#e05c5c', '⚠️', 'Aguardando Assinatura de Sentença / Decisão (Juiz)',
+      assinarSent, BASE, 'assinar'),
+    buildSection('ad', '#e0c45c', '📋', 'Aguardando Assinatura de Despacho (Juiz)',
+      assinarDesp, BASE, 'assinar'),
+    buildSection('es', '#9c5ce0', '📖', 'Em Estudo / Produzir Estudo Técnico',
+      estudo, BASE, 'estudo'),
+    buildSection('ag', '#5c9ce0', '⏳', 'Aguardando / Outros (independe do gabinete)',
+      aguardando, BASE, 'outros'),
+  ].join('');
+
+  // Seções 100 dias (última movimentação)
+  document.getElementById('secMov').innerHTML = [
+    buildSection('c100', '#e05c5c', '🚨', 'Críticos — 100+ dias sem movimentação',
+      criticos, [C.proc, C.distrib, C.assunto, C.fila, C.ultMov, C.semMov, C.urg], 'critico'),
+    buildSection('a90',  '#e0875c', '⚠️', 'Atenção — 90 a 99 dias sem movimentação',
+      atencao, [C.proc, C.distrib, C.assunto, C.fila, C.ultMov, C.semMov, C.urg], 'atencao'),
+    buildSection('todos','#5c9ce0', '📅', 'Todos — Ordenado por mais tempo sem movimentação',
+      movTodos, [C.proc, C.distrib, C.assunto, C.fila, C.ultMov, C.semMov, C.para100, C.urg], 'all'),
+  ].join('');
+
+  document.getElementById('headerInfo').textContent = `${rows.length} processos · ${TODAY.toLocaleDateString('pt-BR')}`;
+  document.getElementById('headerInfo').style.display = 'inline';
+  document.getElementById('novoBtn').style.display = 'inline-block';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('uploadScreen').style.display = 'none';
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+function resetApp() {
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('uploadScreen').style.display = 'block';
+  document.getElementById('novoBtn').style.display = 'none';
+  document.getElementById('headerInfo').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  secState = {};
+  setFilter('all', document.querySelector('[data-filter="all"]'));
+}
+
+// ── File read ─────────────────────────────────────────────────────────────────
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+      let allRows = [];
+      wb.SheetNames.forEach(name => { allRows = allRows.concat(sheetToRows(wb.Sheets[name])); });
+      render(allRows);
+    } catch(err) { alert('Erro ao ler arquivo: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) readFile(e.target.files[0]);
+});
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+});
+
+// ── Demo ──────────────────────────────────────────────────────────────────────
+function loadDemo() {
+  // Datas de última movimentação reais do arquivo de exemplo
+  render([
+    { "Número do Processo":"0251094-21.2024.8.06.0001", "Data de Distribuição":new Date(2024,6,14), "Classe":"12070 - PEDIDO DE MEDIDA DE PROTEÇÃO", "Assunto Principal":"12002 - Acolhimento institucional", "Fila de Trabalho":"[Gab] - Ato Judicial - ASSINAR SENTENÇA", "Ultima Movimentação":new Date(2025,11,5), "Movimentação":"51 - Conclusos" },
+    { "Número do Processo":"0155565-48.2019.8.06.0001", "Data de Distribuição":new Date(2019,6,25), "Classe":"1690 - AÇÃO CIVIL PÚBLICA", "Assunto Principal":"11816 - Infrações administrativas", "Fila de Trabalho":"[Gab] - Ato Judicial - MINUTAR SENTENÇA", "Ultima Movimentação":new Date(2025,11,12), "Movimentação":"51 - Conclusos" },
+    { "Número do Processo":"0262295-10.2024.8.06.0001", "Data de Distribuição":new Date(2024,9,3), "Classe":"12230 - GUARDA C/C DESTITUIÇÃO", "Assunto Principal":"12155 - Suspensão do Poder Familiar", "Fila de Trabalho":"[Gab] - Ato Judicial - MINUTAR DESPACHO", "Ultima Movimentação":new Date(2025,11,16), "Movimentação":"85 - Juntada" },
+    { "Número do Processo":"3105284-27.2025.8.06.0001", "Data de Distribuição":new Date(2025,10,25), "Classe":"10933 - HABILITAÇÃO PARA ADOÇÃO", "Assunto Principal":"9973 - Adoção Nacional", "Fila de Trabalho":"[Gab] - Outras Diligências - PRODUZIR ESTUDO", "Ultima Movimentação":new Date(2025,11,9), "Movimentação":"85 - Juntada" },
+    { "Número do Processo":"0276277-91.2024.8.06.0001", "Data de Distribuição":new Date(2024,10,13), "Classe":"1420 - GUARDA", "Assunto Principal":"12090 - Perda ou Modificação de Guarda", "Fila de Trabalho":"[Sec] - Audiência - AGUARDAR AUDIÊNCIA", "Ultima Movimentação":new Date(2025,11,12), "Movimentação":"11010 - despacho" },
+    { "Número do Processo":"0213295-07.2025.8.06.0001", "Data de Distribuição":new Date(2025,9,21), "Classe":"1706 - PROCEDIMENTO COMUM", "Assunto Principal":"10671 - Obrigação de Fazer", "Fila de Trabalho":"[Gab] - Ato Judicial - ASSINAR DESPACHO", "Ultima Movimentação":new Date(2025,11,10), "Movimentação":"51 - Conclusos" },
+    { "Número do Processo":"0232946-93.2023.8.06.0001", "Data de Distribuição":new Date(2024,8,5), "Classe":"1420 - GUARDA", "Assunto Principal":"12090 - Perda ou Modificação de Guarda", "Fila de Trabalho":"[Gab] - Ato Judicial - MINUTAR SENTENÇA", "Ultima Movimentação":new Date(2025,11,16), "Movimentação":"51 - Conclusos" },
+    { "Número do Processo":"0009998-66.2014.8.06.0128", "Data de Distribuição":new Date(2025,5,23), "Classe":"1434 - EXECUÇÃO DE MEDIDA DE PROTEÇÃO", "Assunto Principal":"12002 - Acolhimento institucional", "Fila de Trabalho":"[Gab] - Ato Judicial - MINUTAR DESPACHO", "Ultima Movimentação":new Date(2025,11,16), "Movimentação":"51 - Conclusos" },
+  ]);
+}
+</script>
+</body>
+</html>
